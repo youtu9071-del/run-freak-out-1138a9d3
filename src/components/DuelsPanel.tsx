@@ -51,7 +51,7 @@ function Countdown({ target }: { target?: string | null }) {
 }
 
 export default function DuelsPanel() {
-  const { user, refreshProfile } = useAuth();
+  const { user, profile, refreshProfile } = useAuth();
   const navigate = useNavigate();
   const [duels, setDuels] = useState<Duel[]>([]);
   const [loading, setLoading] = useState(true);
@@ -204,17 +204,15 @@ export default function DuelsPanel() {
               {/* Participations */}
               {(d.status === "accepted" || d.status === "completed") && (
                 <div className="relative mt-3 grid grid-cols-2 gap-2">
-                  <div className="rounded-2xl bg-primary/[0.07] border border-primary/20 px-3 py-2">
+                  <div className="min-w-0 rounded-2xl bg-primary/[0.07] border border-primary/20 px-3 py-2">
                     <p className="text-[9px] uppercase tracking-wide text-muted-foreground">Toi</p>
-                    <p className="font-display font-black text-sm">
-                      {partLabel(d.mine, pendingDuels().some(p => p.inviteId === d.id && p.userId === user?.id), d.status)}
-                    </p>
+                    <p className="font-display font-bold text-sm break-words">{profile?.username || "Toi"}</p>
+                    <ParticipantResult participation={d.mine} queued={pendingDuels().some(p => p.inviteId === d.id && p.userId === user?.id)} duelStatus={d.status} />
                   </div>
-                  <div className="rounded-2xl bg-secondary/60 border border-border px-3 py-2">
+                  <div className="min-w-0 rounded-2xl bg-secondary/60 border border-border px-3 py-2">
                     <p className="text-[9px] uppercase tracking-wide text-muted-foreground">Adversaire</p>
-                    <p className="font-display font-black text-sm">
-                      {partLabel(d.theirs, false, d.status)}
-                    </p>
+                    <p className="font-display font-bold text-sm break-words">{d.opponent?.username || "Adversaire"}</p>
+                    <ParticipantResult participation={d.theirs} duelStatus={d.status} />
                   </div>
                 </div>
               )}
@@ -293,6 +291,36 @@ export default function DuelsPanel() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function ParticipantResult({ participation: p, queued = false, duelStatus }: { participation?: Duel["mine"]; queued?: boolean; duelStatus: string }) {
+  const state = duelAttemptState(p, duelStatus, queued);
+  const terminal = state === "finished" || state === "closed_unfinished";
+  if (!terminal) {
+    return <p className="mt-1 text-xs text-muted-foreground break-words">{partLabel(p, queued, duelStatus)}</p>;
+  }
+  // Only persisted finished attempts have reliable comparative metrics.
+  const distance = state === "finished" && p?.distance_km != null && Number.isFinite(Number(p.distance_km))
+    ? `${Number(p.distance_km).toFixed(2)} km` : "Non enregistrée";
+  const seconds = state === "finished" && p?.duration_seconds != null && Number.isFinite(Number(p.duration_seconds))
+    ? Math.max(0, Math.round(Number(p.duration_seconds))) : null;
+  const time = seconds === null ? "Non enregistré" : `${Math.floor(seconds / 60)} min ${String(seconds % 60).padStart(2, "0")} s`;
+  return (
+    <div className="mt-1 space-y-2">
+      <p className="text-xs font-semibold text-primary">Terminé</p>
+      <dl className="space-y-2">
+        <div>
+          <dt className="text-[10px] text-muted-foreground">Distance retenue</dt>
+          <dd className="font-display font-bold text-sm tabular-nums break-words">{distance}</dd>
+        </div>
+        <div>
+          <dt className="text-[10px] text-muted-foreground">Temps réalisé</dt>
+          <dd className="font-display font-bold text-sm tabular-nums break-words">{time}</dd>
+        </div>
+      </dl>
+      <p className="text-[10px] text-muted-foreground">{p?.completed ? "Distance atteinte" : "Distance non atteinte"}</p>
     </div>
   );
 }
