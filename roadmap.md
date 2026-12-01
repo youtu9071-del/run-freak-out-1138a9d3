@@ -1,5 +1,7 @@
 # Tâches
 
+- [ ] Ajuster uniquement la distribution du coffre 1V1 et tester les trois scénarios côté serveur, avec répétition sans double versement.
+
 - [ ] Auditer les données et fonctions serveur des événements et du 1V1.
 - [ ] Fiabiliser le cumul événement par activité unique et l'enregistrement hors ligne.
 - [ ] Corriger la cohérence GPS / activité complète / seuil 1V1 et les faux rejets.
