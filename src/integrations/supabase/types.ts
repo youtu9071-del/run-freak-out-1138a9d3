@@ -23,6 +23,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           disabled_at?: string | null
           enabled?: boolean
@@ -62,6 +63,7 @@ export type Database = {
           winner_id: string | null
           winner_reward: number
         }
+        ComputedFields: never
         Insert: {
           accepted_at?: string | null
           challenge_level?: string | null
@@ -116,6 +118,7 @@ export type Database = {
           total_fp: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           challenge_id: string
           completed?: boolean
@@ -159,6 +162,7 @@ export type Database = {
           time_seconds: number | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           challenge_id: string
           completed?: boolean | null
@@ -216,6 +220,7 @@ export type Database = {
           winner_reward: number
           winner_team_id: string | null
         }
+        ComputedFields: never
         Insert: {
           accepted_at?: string | null
           coffre_amount?: number
@@ -307,6 +312,7 @@ export type Database = {
           threshold_reached_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           activity_id?: string | null
           attempt_status?: string
@@ -360,6 +366,7 @@ export type Database = {
           participation_id: string
           recorded_at: string
         }
+        ComputedFields: never
         Insert: {
           activity_id: string
           distance_km: number
@@ -407,6 +414,7 @@ export type Database = {
           joined_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           completed?: boolean
           completed_at?: string | null
@@ -462,6 +470,7 @@ export type Database = {
           status: string
           title: string
         }
+        ComputedFields: never
         Insert: {
           bonus_description?: string | null
           created_at?: string
@@ -499,6 +508,7 @@ export type Database = {
           following_id: string
           id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           follower_id: string
@@ -522,6 +532,7 @@ export type Database = {
           recorded_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           distance_km?: number
           id?: string
@@ -561,6 +572,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           admin_note?: string | null
           country?: string | null
@@ -622,6 +634,7 @@ export type Database = {
           type: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -656,6 +669,7 @@ export type Database = {
           total_price: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           discount_amount?: number
@@ -699,6 +713,7 @@ export type Database = {
           used_at: string | null
           used_by: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
@@ -741,6 +756,7 @@ export type Database = {
           product_type: string
           stock_quantity: number | null
         }
+        ComputedFields: never
         Insert: {
           category?: string | null
           country?: string | null
@@ -800,6 +816,7 @@ export type Database = {
           user_id: string
           username: string
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           country?: string | null
@@ -854,6 +871,7 @@ export type Database = {
           used_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           discount_amount?: number
@@ -904,6 +922,7 @@ export type Database = {
           rewarded: boolean
           rewarded_at: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -939,6 +958,7 @@ export type Database = {
           total_km_reset: number
           users_affected: number
         }
+        ComputedFields: never
         Insert: {
           admin_id: string
           created_at?: string
@@ -978,6 +998,7 @@ export type Database = {
           number: number
           started_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -1005,6 +1026,7 @@ export type Database = {
           sender_id: string
           ticket_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1041,6 +1063,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           category: string
           created_at?: string
@@ -1070,6 +1093,7 @@ export type Database = {
           team_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string
@@ -1106,6 +1130,7 @@ export type Database = {
           name: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           closed_at?: string | null
           created_at?: string | null
@@ -1147,6 +1172,7 @@ export type Database = {
           total_fp: number | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           avg_speed?: number | null
           calories?: number | null
@@ -1204,6 +1230,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1230,7 +1257,7 @@ export type Database = {
         Returns: undefined
       }
       admin_referral_list: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           created_at: string
           id: string
@@ -1242,7 +1269,7 @@ export type Database = {
         }[]
       }
       admin_reset_season: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           duels_settled: number
           fp_refunded: number
@@ -1254,7 +1281,7 @@ export type Database = {
         }[]
       }
       admin_season_overview: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           last_reset_at: string
           season_number: number
@@ -1274,7 +1301,10 @@ export type Database = {
       }
       apply_referral_reward: { Args: { p_referee: string }; Returns: undefined }
       claim_partner_invite: { Args: { p_token: string }; Returns: boolean }
-      cleanup_expired_events: { Args: never; Returns: undefined }
+      cleanup_expired_events: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       close_group: {
         Args: { p_status: string; p_team_id: string }
         Returns: undefined
@@ -1292,7 +1322,10 @@ export type Database = {
         Args: { p_invitees: string[]; p_name: string }
         Returns: string
       }
-      current_season_start: { Args: never; Returns: string }
+      current_season_start: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       delete_group: { Args: { p_team_id: string }; Returns: undefined }
       duel_gps_result: {
         Args: {
@@ -1309,11 +1342,23 @@ export type Database = {
         }[]
       }
       duel_level_stake: { Args: { p_level: string }; Returns: number }
-      expire_duel_invites: { Args: never; Returns: undefined }
-      expire_duels: { Args: never; Returns: undefined }
-      expire_old_challenges: { Args: never; Returns: undefined }
-      expire_old_qrcodes: { Args: never; Returns: undefined }
-      expire_team_challenges: { Args: never; Returns: undefined }
+      expire_duel_invites: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      expire_duels: { Args: Record<PropertyKey, never>; Returns: undefined }
+      expire_old_challenges: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      expire_old_qrcodes: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      expire_team_challenges: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       finalize_duel: {
         Args: { p_invite_id: string; p_winner_id: string }
         Returns: undefined
@@ -1366,9 +1411,9 @@ export type Database = {
         Returns: boolean
       }
       is_username_available: { Args: { p_username: string }; Returns: boolean }
-      my_group_challenges: { Args: never; Returns: Json }
+      my_group_challenges: { Args: Record<PropertyKey, never>; Returns: Json }
       my_referral_overview: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           created_at: string
           kind: string
@@ -1423,7 +1468,7 @@ export type Database = {
         Args: { p_invite_id: string; p_user_id: string }
         Returns: boolean
       }
-      referral_enabled: { Args: never; Returns: boolean }
+      referral_enabled: { Args: Record<PropertyKey, never>; Returns: boolean }
       refuse_duel_invite: { Args: { p_invite_id: string }; Returns: undefined }
       resolve_duel: {
         Args: { p_force: boolean; p_invite_id: string }

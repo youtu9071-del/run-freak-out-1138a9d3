@@ -20,16 +20,17 @@ BEGIN
     RAISE EXCEPTION 'Reward regression tests require two existing profiles';
   END IF;
 
-  -- Real GPS threshold: 6.2 km with 100 m fixes; 5 km occurs at 1650 s.
+  -- Real GPS threshold: 6.2 km with 100 m fixes; 5 km occurs at 1650.5 s.
+  -- The existing server rounds threshold seconds upward, so the result is 1651 s.
   SELECT jsonb_agg(jsonb_build_object(
     'lat', 0, 'lng', i * 0.1 / 6371 * 180 / pi(),
-    'timestamp', 1000000 + i * 33000, 'accuracy', 5,
+    'timestamp', 1000000 + i * 33010, 'accuracy', 5,
     'duelCounted', true) ORDER BY i) INTO points
   FROM generate_series(0, 62) i;
-  SELECT * INTO metrics FROM public.duel_gps_result(points, 5, 6.2, 2046, 1000000);
-  IF metrics.distance_km <> 5 OR metrics.duration_seconds <> 1650
+  SELECT * INTO metrics FROM public.duel_gps_result(points, 5, 6.2, 2047, 1000000);
+  IF metrics.distance_km <> 5 OR metrics.duration_seconds <> 1651
      OR metrics.threshold_ms IS NULL THEN
-    RAISE EXCEPTION 'Overshoot must retain 5 km and interpolated 1650 s';
+    RAISE EXCEPTION 'Overshoot must retain 5 km and interpolated 1651 s';
   END IF;
 
   FOR scenario IN 1..7 LOOP
@@ -44,9 +45,9 @@ BEGIN
         duration_seconds, completed, attempt_status, started_at, finished_at)
       VALUES
         (duel, users[1], CASE WHEN scenario = 2 THEN 4.99 ELSE metrics.distance_km END,
-          1650, scenario <> 2, 'finished', now() - interval '35 minutes', now()),
+          metrics.duration_seconds, scenario <> 2, 'finished', now() - interval '35 minutes', now()),
         (duel, users[2], CASE WHEN scenario IN (3,4,5,7) THEN 5 ELSE 4.99 END,
-          CASE WHEN scenario = 4 THEN 1600 WHEN scenario = 5 THEN 1650 ELSE 1800 END,
+          CASE WHEN scenario = 4 THEN 1600 WHEN scenario = 5 THEN metrics.duration_seconds ELSE 1800 END,
           scenario IN (3,4,5,7), CASE WHEN scenario IN (6,7) THEN 'in_progress' ELSE 'finished' END,
           now() - interval '35 minutes', CASE WHEN scenario IN (6,7) THEN NULL ELSE now() END);
 
@@ -82,7 +83,7 @@ BEGIN
       PERFORM public.finalize_duel_auto(duel);
       SELECT * INTO result FROM public.challenge_invites WHERE id = duel;
       IF result.status <> 'completed' OR result.winner_id IS DISTINCT FROM expected_winner
-        OR result.winner_reward <> CASE WHEN expected_winner IS NULL THEN 0 ELSE 10 END
+        OR result.winner_reward <> (CASE WHEN expected_winner IS NULL THEN 0 ELSE 10 END)
         OR result.stake_fp <> 5 OR result.coffre_amount <> 10 OR result.coffre_fee <> 1
         OR result.completed_at IS NULL THEN
         RAISE EXCEPTION 'Scenario %: settlement or historical amounts incorrect', scenario;

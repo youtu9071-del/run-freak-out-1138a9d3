@@ -1,6 +1,6 @@
 # Tâches
 
-- [ ] Ajuster uniquement la distribution du coffre 1V1 et tester les trois scénarios côté serveur, avec répétition sans double versement.
+- [x] Ajuster uniquement la distribution du coffre 1V1 : trois règles, seuil GPS, égalité, attente/expiration, reprise différée et répétitions vérifiés côté serveur (8 règlements de test annulés) ; 9 tests de non-régression réussis.
 
 - [ ] Auditer les données et fonctions serveur des événements et du 1V1.
 - [ ] Fiabiliser le cumul événement par activité unique et l'enregistrement hors ligne.
