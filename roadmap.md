@@ -1,5 +1,9 @@
 # Tâches
 
+- [ ] Traiter les participants 1V1 inactifs automatiquement sans pénaliser les courses hors ligne : attente du délai supplémentaire choisi.
+- [x] Corriger l’ordre local : envoyer les courses 1V1 sauvegardées avant de demander l’expiration ; quatre cas d’inactivité testés côté serveur et 21 tests automatisés réussis.
+- [ ] Auditer le GPS Android du document joint et préparer le suivi écran éteint : attente du choix Android natif / navigateur ; tests sur téléphone réel non disponibles ici.
+
 - [x] Ajuster uniquement la distribution du coffre 1V1 : trois règles, seuil GPS, égalité, attente/expiration, reprise différée et répétitions vérifiés côté serveur (8 règlements de test annulés) ; 9 tests de non-régression réussis.
 
 - [ ] Auditer les données et fonctions serveur des événements et du 1V1.

@@ -1,5 +1,6 @@
 - Group vs group challenges: all FP movements and state changes go through SECURITY DEFINER RPCs (create_group, propose_group_challenge, respond_group_challenge, submit_team_challenge_run, finalize_team_challenge); member lists are snapshotted on the challenge at acceptance so history survives group closure.
 - 1V1 finalization uses a durable per-user outbox and an atomic activity-linked RPC; keep full run statistics separate from immutable GPS-threshold duel results to survive retries without changing group or normal tracking behavior.
+- Client-triggered 1V1 expiry must await the signed-in user's durable outbox and skip expiry while any run remains unacknowledged; this prevents the local expiry request from overtaking an offline finalization.
 - Keep both server-side 1V1 payout entry points consistent and test actual SQL settlement inside rolled-back fixture transactions; this prevents legacy paths from distributing a different amount or leaving test balances behind.
 - 1V1 cards derive terminal attempt presentation from the persisted duel status before legacy participation state, so expired closed duels never appear live; do not invent missing run statistics.
 - Profile photos use a dedicated manager and client-side resize/re-encoding before Storage upload; unique object paths avoid stale caches and cleanup is restricted to the owner's avatar folder.

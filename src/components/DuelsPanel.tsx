@@ -5,7 +5,7 @@ import { Swords, Lock, Timer, Trophy, Play, CheckCircle2, Handshake } from "luci
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { DUEL_CONTEXT_KEY, pendingDuels, syncDuels } from "@/lib/duelSync";
+import { DUEL_CONTEXT_KEY, pendingDuels, syncDuelsBeforeExpiry } from "@/lib/duelSync";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { duelAttemptState } from "@/lib/duelPresentation";
 
@@ -60,7 +60,7 @@ export default function DuelsPanel() {
 
   const load = useCallback(async () => {
     if (!user) return;
-    await supabase.rpc("expire_duels" as any);
+    await syncDuelsBeforeExpiry(user.id);
     const { data } = await supabase
       .from("challenge_invites")
       .select("*")
@@ -99,7 +99,7 @@ export default function DuelsPanel() {
   useEffect(() => {
     if (!user) return;
     const update = () => { void load(); };
-    const reconnect = async () => { await syncDuels(user.id); await load(); };
+    const reconnect = () => { void load(); };
     const timer = window.setInterval(update, 10000);
     window.addEventListener("focus", reconnect);
     window.addEventListener("online", reconnect);

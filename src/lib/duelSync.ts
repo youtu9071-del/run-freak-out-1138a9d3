@@ -49,3 +49,12 @@ export function syncDuels(userId: string): Promise<void> {
   })().finally(() => { syncing = null; });
   return syncing;
 }
+
+/** Only request expiry after this user's saved runs have been acknowledged.
+ * The server must independently handle the opponent's unreceived offline run. */
+export async function syncDuelsBeforeExpiry(userId: string): Promise<boolean> {
+  await syncDuels(userId);
+  if (pendingDuels().some(item => item.userId === userId)) return false;
+  const { error } = await supabase.rpc("expire_duels" as any);
+  return !error;
+}
