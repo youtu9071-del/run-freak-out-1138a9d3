@@ -308,6 +308,7 @@ export type Database = {
           finished_at: string | null
           id: string
           invite_id: string
+          settlement_eligible: boolean
           started_at: string | null
           threshold_reached_at: string | null
           user_id: string
@@ -323,6 +324,7 @@ export type Database = {
           finished_at?: string | null
           id?: string
           invite_id: string
+          settlement_eligible?: boolean
           started_at?: string | null
           threshold_reached_at?: string | null
           user_id: string
@@ -337,6 +339,7 @@ export type Database = {
           finished_at?: string | null
           id?: string
           invite_id?: string
+          settlement_eligible?: boolean
           started_at?: string | null
           threshold_reached_at?: string | null
           user_id?: string
@@ -1158,6 +1161,7 @@ export type Database = {
           created_at: string | null
           distance_km: number
           duel_invite_id: string | null
+          duel_received_at: string | null
           duration_seconds: number
           fp_from_km: number | null
           fp_from_steps: number | null
@@ -1179,6 +1183,7 @@ export type Database = {
           created_at?: string | null
           distance_km?: number
           duel_invite_id?: string | null
+          duel_received_at?: string | null
           duration_seconds?: number
           fp_from_km?: number | null
           fp_from_steps?: number | null
@@ -1199,6 +1204,7 @@ export type Database = {
           created_at?: string | null
           distance_km?: number
           duel_invite_id?: string | null
+          duel_received_at?: string | null
           duration_seconds?: number
           fp_from_km?: number | null
           fp_from_steps?: number | null
