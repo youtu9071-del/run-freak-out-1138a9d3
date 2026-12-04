@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { advanceGps, newGpsState, validFix, RunPoint } from "@/lib/gpsEngine";
 import { queueActivity, syncActivities } from "@/lib/activitySync";
 import { readEventContext, clearEventContext, setEventContext } from "@/lib/eventContext";
+import { isAndroidGps, NativeGps, replayNativeFixes } from "@/lib/nativeGps";
 
 const ActivityMap = lazy(() => import("@/components/ActivityMap"));
 const RunShareCard = lazy(() => import("@/components/RunShareCard"));
@@ -22,7 +23,7 @@ type TrackingState = "idle" | "running" | "paused" | "finished";
 
 export default function ActivityScreen() {
   const navigate = useNavigate();
-  const { user, profile, refreshProfile } = useAuth();
+  const { user, profile, refreshProfile, loading: authLoading } = useAuth();
   const [state, setState] = useState<TrackingState>("idle");
   const [seconds, setSeconds] = useState(0);
   const [distance, setDistance] = useState(0);
@@ -54,6 +55,7 @@ export default function ActivityScreen() {
   const duelRef = useRef(readDuelContext());
   const eventRef = useRef(readEventContext());
   const finishingRef = useRef(false);
+  const nativeRecoveryRef = useRef<Promise<ReturnType<typeof replayNativeFixes> | null> | null>(null);
 
 
   // ─── Persistance de la course (reprise automatique après veille / fermeture) ───
@@ -72,6 +74,44 @@ export default function ActivityScreen() {
     } catch { /* quota */ }
   }, []);
 
+  const recoverNativeGps = useCallback(() => {
+    if (!isAndroidGps() || !user) return Promise.resolve(null);
+    if (nativeRecoveryRef.current) return nativeRecoveryRef.current;
+    nativeRecoveryRef.current = (async () => {
+      const run = await NativeGps.read({ runId: activityIdRef.current, userId: user.id });
+      if (run.runId !== activityIdRef.current || run.userId !== user.id) throw new Error("Course Android incohérente");
+      const replay = replayNativeFixes(run.points);
+      gpsEngineRef.current = replay.engine;
+      traceRef.current = replay.trace;
+      rawPointsRef.current = replay.raw;
+      setGpsPoints(replay.trace);
+      setDistance(replay.distance);
+      const last = replay.raw.at(-1);
+      if (last) {
+        setGpsAccuracy(last.accuracy);
+        setInitialPos({ lat: last.lat, lng: last.lng });
+        setGpsStatus(last.accuracy <= 50 ? "active" : "unavailable");
+      }
+      return replay;
+    })().finally(() => { nativeRecoveryRef.current = null; });
+    return nativeRecoveryRef.current;
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!isAndroidGps() || (state !== "running" && state !== "paused")) return;
+    const recover = () => {
+      void recoverNativeGps().catch(() => { setGpsStatus("unavailable"); });
+    };
+    recover();
+    const timer = window.setInterval(recover, 5000);
+    document.addEventListener("visibilitychange", recover);
+    window.addEventListener("focus", recover);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", recover);
+      window.removeEventListener("focus", recover);
+    };
+  }, [state, recoverNativeGps]);
 
 
 
@@ -128,6 +168,7 @@ export default function ActivityScreen() {
 
   // ─── Initial GPS fix on mount (so map centers on real location, not default) ───
   useEffect(() => {
+    if (isAndroidGps()) return;
     if (!navigator.geolocation) {
       setGpsStatus("unavailable");
       return;
@@ -144,8 +185,21 @@ export default function ActivityScreen() {
   }, []);
 
   // ─── Moteur GPS haute précision ───
-  // Filtrage : précision, sauts, dérive à l'arrêt, lissage exponentiel, gating de vitesse.
+  // Géométrie brute validée, partagée avec le journal GPS natif Android.
   const startGps = useCallback(() => {
+    if (isAndroidGps()) {
+      if (!user) { setGpsStatus("denied"); return; }
+      void NativeGps.start({ runId: activityIdRef.current, userId: user.id })
+        .then(() => recoverNativeGps())
+        .catch((error: unknown) => {
+          setGpsStatus("denied");
+          baseSecondsRef.current += runStartRef.current ? Math.max(0, Math.floor((Date.now()-runStartRef.current)/1000)) : 0;
+          runStartRef.current = null;
+          setState("paused");
+          toast.error(error instanceof Error ? error.message : "Le GPS Android n’a pas démarré");
+        });
+      return;
+    }
     if (!navigator.geolocation) {
       setGpsStatus("unavailable");
       return;
@@ -185,7 +239,7 @@ export default function ActivityScreen() {
     );
 
     watchIdRef.current = id;
-  }, []);
+  }, [user?.id, recoverNativeGps]);
 
 
   const stopGps = useCallback(() => {
@@ -200,6 +254,7 @@ export default function ActivityScreen() {
   // 2) Watchdog : si le navigateur gèle le watchPosition (onglet en arrière-plan),
   //    on le relance dès le retour au premier plan ou après 20 s sans fix.
   useEffect(() => {
+    if (isAndroidGps()) return; // Android owns the foreground service; no screen wake lock.
     if (state !== "running") {
       if (wakeLockRef.current) {
         try { wakeLockRef.current.release(); } catch { /* ignore */ }
@@ -297,7 +352,7 @@ export default function ActivityScreen() {
 
   // ─── Notification persistante course active (style FREAK-OUT) ───
   useEffect(() => {
-    if (state !== "running") return;
+    if (state !== "running" || isAndroidGps()) return;
     showActivityNotification(seconds, distance);
     const t = window.setInterval(() => showActivityNotification(seconds, distance), 5000);
     return () => window.clearInterval(t);
@@ -314,7 +369,7 @@ export default function ActivityScreen() {
 
   // ─── Reprise automatique d'une course en cours (retour de veille / notification) ───
   useEffect(() => {
-    if (restoredRef.current) return;
+    if (restoredRef.current || authLoading || !user) return;
     restoredRef.current = true;
     try {
       const raw = localStorage.getItem(RUN_KEY);
@@ -353,7 +408,7 @@ export default function ActivityScreen() {
       setState(saved.state);
       if (running) startGps();
     } catch { /* ignore */ }
-  }, [startGps]);
+  }, [startGps, authLoading, user?.id]);
 
   // ─── Sauvegarde continue de l'état de la course ───
   useEffect(() => {
@@ -399,7 +454,13 @@ export default function ActivityScreen() {
     setState("running");
     startGps();
   };
-  const handlePause = () => {
+  const handlePause = async () => {
+    if (isAndroidGps()) {
+      try {
+        await NativeGps.pause({ runId: activityIdRef.current });
+        await recoverNativeGps();
+      } catch { toast.error("Impossible de confirmer la pause GPS. Réessaie."); return; }
+    }
     baseSecondsRef.current = seconds;
     runStartRef.current = null;
     setState("paused");
@@ -416,10 +477,25 @@ export default function ActivityScreen() {
   const handleFinish = async () => {
     if (finishingRef.current) return;
     finishingRef.current = true;
+    let finalDistance = distance;
+    let finalPointCount = gpsPoints.length;
+    if (isAndroidGps()) {
+      try {
+        await NativeGps.finish({ runId: activityIdRef.current });
+        const recovered = await recoverNativeGps();
+        if (!recovered) throw new Error("Points GPS non récupérés");
+        finalDistance = recovered.distance;
+        finalPointCount = recovered.trace.length;
+      } catch {
+        finishingRef.current = false;
+        toast.error("Course non finalisée : les points GPS Android restent sauvegardés. Réessaie.");
+        return;
+      }
+    }
     const finalSeconds = runStartRef.current === null ? seconds : baseSecondsRef.current + Math.max(0, Math.floor((Date.now() - runStartRef.current) / 1000));
     const duel = duelRef.current;
     const duelRun = duel && user ? {
-      distance_km: distance, duration_seconds: finalSeconds,
+      distance_km: finalDistance, duration_seconds: finalSeconds,
       gps_points: traceRef.current,
       gps_version: 2,
       started_at: new Date(activityStartRef.current ?? Date.now() - finalSeconds * 1000).toISOString(),
@@ -432,16 +508,16 @@ export default function ActivityScreen() {
     // le contexte local n'est plus nécessaire une fois la course terminée.
     eventRef.current = null;
     clearEventContext();
-    const speed = finalSeconds > 2 && distance > 0 ? distance / (finalSeconds / 3600) : 0;
+    const speed = finalSeconds > 2 && finalDistance > 0 ? finalDistance / (finalSeconds / 3600) : 0;
     // Pas cohérents : impossible de parcourir 1 km avec 0 pas → estimation GPS (~1250 pas/km)
-    const finalSteps = Math.max(steps, distance >= 0.1 ? Math.round(distance * 1250) : 0);
-    const result = analyzeSession(traceRef.current, steps, distance, speed);
+    const finalSteps = Math.max(steps, finalDistance >= 0.1 ? Math.round(finalDistance * 1250) : 0);
+    const result = analyzeSession(traceRef.current, steps, finalDistance, speed);
 
     // ─── No-movement guard : bloque toute attribution de FP si l'utilisateur n'a pas bougé ───
     // Conditions cumulatives : distance mesurée < 50 m ET moins de 5 points GPS valides ET pas de pas détectés
     const didNotMove =
-      distance < 0.05 &&
-      gpsPoints.length < 5 &&
+      finalDistance < 0.05 &&
+      finalPointCount < 5 &&
       steps < 20;
 
     if (didNotMove) {
@@ -455,9 +531,9 @@ export default function ActivityScreen() {
 
     setIntegrity(result);
 
-    const fp = calculateFP(distance, finalSteps);
+    const fp = calculateFP(finalDistance, finalSteps);
     const totalFp = result.isBlocked ? 0 : fp.totalFp;
-    const cal = calculateCalories(distance);
+    const cal = calculateCalories(finalDistance);
     try {
     if (duelRun && duel && user) {
       queueDuel({ inviteId: duel.id, activityId: activityIdRef.current, userId: user.id,
@@ -473,7 +549,7 @@ export default function ActivityScreen() {
       queueActivity({ id: activityIdRef.current, user_id: user.id,
         started_at: new Date(activityStartRef.current ?? Date.now() - finalSeconds * 1000).toISOString(),
         created_at: new Date().toISOString(), gps_version: 2,
-        distance_km: distance, steps: finalSteps, duration_seconds: finalSeconds,
+        distance_km: finalDistance, steps: finalSteps, duration_seconds: finalSeconds,
         avg_speed: Math.round(speed * 100) / 100, calories: cal,
         fp_from_km: fp.fpFromKm, fp_from_steps: 0, total_fp: totalFp,
         integrity_status: result.status, gps_points: traceRef.current as any,
@@ -486,12 +562,17 @@ export default function ActivityScreen() {
       baseSecondsRef.current = finalSeconds; runStartRef.current = null;
       return;
     }
+    // The full raw Android log is kept until the UUID outbox write succeeds.
+    // Cleanup cannot invalidate the already-durable queued run.
+    if (isAndroidGps() && user) {
+      void NativeGps.clear({ runId: activityIdRef.current, userId: user.id }).catch(() => {});
+    }
     setState("finished");
     // Save locally
     const activity = {
       id: Date.now().toString(),
       date: new Date().toISOString().split("T")[0],
-      distanceKm: Math.round(distance * 100) / 100,
+      distanceKm: Math.round(finalDistance * 100) / 100,
       steps: finalSteps,
       durationMin: Math.round(finalSeconds / 60),
       avgSpeed: Math.round(speed * 100) / 100,

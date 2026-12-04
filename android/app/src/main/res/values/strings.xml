@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">run-freak-out</string>
+    <string name="title_activity_main">run-freak-out</string>
+    <string name="package_name">app.lovable.fd72eacd87214e81ae35b88b0d9f1a11</string>
+    <string name="custom_url_scheme">app.lovable.fd72eacd87214e81ae35b88b0d9f1a11</string>
+</resources>

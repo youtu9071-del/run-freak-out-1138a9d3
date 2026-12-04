@@ -63,7 +63,7 @@ BEGIN
           UPDATE public.duel_participations SET attempt_status = 'finished', finished_at = now()
           WHERE invite_id = duel AND user_id = users[2];
         ELSE
-          UPDATE public.challenge_invites SET duel_ends_at = now() - interval '1 second' WHERE id = duel;
+          UPDATE public.challenge_invites SET duel_ends_at = now() - interval '24 hours 1 second' WHERE id = duel;
         END IF;
       END IF;
 
