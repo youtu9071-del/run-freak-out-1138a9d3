@@ -73,3 +73,32 @@ BEGIN
   END;
  END LOOP;
 END $tests$;
+
+-- Boundary: 23h59 after participation deadline still waits; 24h + 1s settles once.
+DO $boundary$
+DECLARE u uuid[]; d uuid:=gen_random_uuid(); balance numeric;
+BEGIN
+ BEGIN
+  SELECT array_agg(user_id) INTO u FROM(SELECT user_id FROM public.profiles ORDER BY user_id LIMIT 2)p;
+  SELECT COALESCE(total_fp,0) INTO balance FROM public.profiles WHERE user_id=u[1] FOR UPDATE;
+  INSERT INTO public.challenge_invites(id,challenger_id,challenged_id,distance_km,status,stake_fp,coffre_amount,duel_ends_at)
+  VALUES(d,u[1],u[2],5,'accepted',5,10,now()-interval '23 hours 59 minutes');
+  INSERT INTO public.duel_participations(invite_id,user_id,distance_km,duration_seconds,completed,attempt_status,started_at)
+  VALUES(d,u[1],5,1651,true,'finished',now()-interval '26 hours'),
+        (d,u[2],0,0,false,'in_progress',now()-interval '26 hours');
+  PERFORM public.resolve_duel(d,true);
+  IF (SELECT status FROM public.challenge_invites WHERE id=d)<>'accepted'
+    OR (SELECT total_fp FROM public.profiles WHERE user_id=u[1])<>balance THEN
+    RAISE EXCEPTION '24h grace shortened or force bypassed the reception deadline';
+  END IF;
+  UPDATE public.challenge_invites SET duel_ends_at=now()-interval '24 hours 1 second' WHERE id=d;
+  PERFORM public.finalize_duel_auto(d); PERFORM public.finalize_duel_auto(d);
+  IF (SELECT status FROM public.challenge_invites WHERE id=d)<>'completed'
+    OR (SELECT winner_id FROM public.challenge_invites WHERE id=d)<>u[1]
+    OR (SELECT total_fp FROM public.profiles WHERE user_id=u[1])<>balance+10 THEN
+    RAISE EXCEPTION '24h grace did not expire or payout was duplicated';
+  END IF;
+  RAISE EXCEPTION USING ERRCODE='PZ001',MESSAGE='rollback successful fixture';
+ EXCEPTION WHEN SQLSTATE 'PZ001' THEN NULL;
+ END;
+END $boundary$;

@@ -100,6 +100,7 @@ export default function ActivityScreen() {
   useEffect(() => {
     if (!isAndroidGps() || (state !== "running" && state !== "paused")) return;
     const recover = () => {
+      if (finishingRef.current) return;
       void recoverNativeGps().catch(() => { setGpsStatus("unavailable"); });
     };
     recover();
@@ -430,7 +431,7 @@ export default function ActivityScreen() {
       };
       snapshotRef.current = snap;
       try { localStorage.setItem(RUN_KEY, JSON.stringify(snap)); } catch { /* quota */ }
-    } else {
+    } else if (state === "finished") {
       snapshotRef.current = null;
       localStorage.removeItem(RUN_KEY);
     }
@@ -439,7 +440,7 @@ export default function ActivityScreen() {
 
   // ─── Controls ───
   const handleStart = async () => {
-    await requestNotifPermission();
+    if (!isAndroidGps()) await requestNotifPermission();
     baseSecondsRef.current = 0;
     runStartRef.current = Date.now();
     activityStartRef.current = Date.now();
@@ -457,6 +458,7 @@ export default function ActivityScreen() {
   const handlePause = async () => {
     if (isAndroidGps()) {
       try {
+        if (nativeRecoveryRef.current) await nativeRecoveryRef.current;
         await NativeGps.pause({ runId: activityIdRef.current });
         await recoverNativeGps();
       } catch { toast.error("Impossible de confirmer la pause GPS. Réessaie."); return; }
@@ -481,6 +483,7 @@ export default function ActivityScreen() {
     let finalPointCount = gpsPoints.length;
     if (isAndroidGps()) {
       try {
+        if (nativeRecoveryRef.current) await nativeRecoveryRef.current;
         await NativeGps.finish({ runId: activityIdRef.current });
         const recovered = await recoverNativeGps();
         if (!recovered) throw new Error("Points GPS non récupérés");

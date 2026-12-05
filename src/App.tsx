@@ -8,6 +8,7 @@ import BottomNav from "@/components/BottomNav";
 import InstallPrompt from "@/components/InstallPrompt";
 import LevelTheme from "@/components/LevelTheme";
 import DuelSync from "@/components/DuelSync";
+import NativeRunRecovery from "@/components/NativeRunRecovery";
 
 import Dashboard from "./pages/Dashboard";
 import ActivityScreen from "./pages/ActivityScreen";
@@ -58,6 +59,7 @@ function AppRoutes() {
     <>
       <LevelTheme />
       <DuelSync />
+      <NativeRunRecovery />
       <Routes>
 
         <Route path="/admin" element={<AdminDashboard />} />

@@ -6,3 +6,6 @@
 - Profile photos use a dedicated manager and client-side resize/re-encoding before Storage upload; unique object paths avoid stale caches and cleanup is restricted to the owner's avatar folder.
 - Event progress uses the activity-insert ledger keyed by participation/activity, with snapshotted dates and full-run containment; legacy distance-only RPCs must not add progress because they cannot be idempotent.
 - GPS v2 buffers short raw segments without geometric smoothing, marks path breaks explicitly, and validates accounting on insertion; normal and duel runs use durable UUID outboxes and preserve actual run dates for delayed uploads.
+- 1V1 settlement gates every automatic/forced resolution on the server's reception deadline; server-stamped receipt timestamps and financial eligibility prevent late GPS uploads from changing an immutable payout while preserving full activity statistics.
+- Android uses Capacitor and an app-private SQLite/WAL foreground-location journal; replay native fixes through the shared GPS engine, replace totals on replay, and clear the raw log only after the existing UUID outbox is durable, so background recovery cannot double-count or invent distance.
+- Native release builds bundle the web app; enable remote preview hot reload explicitly only for development, because a remote start URL cannot support relaunch while offline.

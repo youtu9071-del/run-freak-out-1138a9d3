@@ -64,6 +64,7 @@ public class RunLocationService extends Service implements LocationListener {
             lastStamp = location.getTime(); firstFix = false;
         } catch (RuntimeException error) {
             // Storage failure must never silently fabricate or discard a run.
+            store.pause(runId);
             stopSelf();
         }
     }

@@ -1,8 +1,9 @@
 # Tâches
 
-- [ ] Automatiser le règlement 1V1 avec 24 h de réception pour les tentatives déjà commencées et tester les versements uniques.
+- [x] Automatiser le règlement 1V1 avec 24 h de réception : six scénarios SQL réussis, vérification horaire active et exécutions réussies constatées.
 - [x] Corriger l’ordre local : envoyer les courses 1V1 sauvegardées avant de demander l’expiration ; quatre cas d’inactivité testés côté serveur et 21 tests automatisés réussis.
-- [ ] Préparer la vraie application Android avec service GPS au premier plan, notification persistante, sauvegarde locale et reprise ; tests sur téléphone réel non disponibles ici.
+- [x] Préparer la vraie application Android avec service GPS au premier plan, notification persistante, journal SQLite local et reprise via le moteur GPS existant ; 26 tests JavaScript réussis et syntaxe Java analysée.
+- [ ] Compiler l’APK et vérifier les six scénarios GPS sur téléphone Android réel — bloqueurs : Java/SDK Android et téléphone non disponibles ici ; procédure dans ANDROID.md.
 
 - [x] Ajuster uniquement la distribution du coffre 1V1 : trois règles, seuil GPS, égalité, attente/expiration, reprise différée et répétitions vérifiés côté serveur (8 règlements de test annulés) ; 9 tests de non-régression réussis.
 
