@@ -2,9 +2,11 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Users, ShoppingBag, Calendar, Swords, LifeBuoy, Ticket, Route, Zap } from "lucide-react";
 import { motion } from "framer-motion";
+import { getAdminChallengeCount } from "@/lib/adminChallengeCount";
+import { toast } from "sonner";
 
 export default function AdminOverview() {
-  const [s, setS] = useState<Record<string, number>>({});
+  const [s, setS] = useState<Record<string, number | null>>({});
 
   useEffect(() => {
     (async () => {
@@ -15,7 +17,10 @@ export default function AdminOverview() {
         return count || 0;
       };
       const [users, products, events, challenges, tickets, support, qr] = await Promise.all([
-        c("profiles"), c("products"), c("events"), c("challenges"),
+        c("profiles"), c("products"), c("events"), getAdminChallengeCount().catch(() => {
+          toast.error("Impossible de charger le nombre de défis");
+          return null;
+        }),
         c("orders"), c("support_tickets", (q) => q.neq("status", "resolved")),
         c("purchase_qrcodes"),
       ]);
@@ -48,7 +53,7 @@ export default function AdminOverview() {
           className="rounded-2xl bg-card border border-border p-4"
         >
           <c.i className={`w-5 h-5 mb-3 ${c.c}`} />
-          <p className="font-display font-black text-2xl">{c.v ?? 0}</p>
+          <p className="font-display font-black text-2xl">{c.l === "Défis" ? (c.v === null ? "Indisponible" : c.v ?? "…") : c.v ?? 0}</p>
           <p className="text-xs text-muted-foreground">{c.l}</p>
         </motion.div>
       ))}

@@ -64,6 +64,13 @@
       "when": 1796519113822,
       "tag": "0008_restrict_selected_public_read_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796598786560,
+      "tag": "0009_admin_challenge_total",
+      "breakpoints": true
     }
   ]
 }
