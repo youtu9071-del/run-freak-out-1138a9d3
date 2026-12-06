@@ -1387,6 +1387,14 @@ export type Database = {
           winner_team_id: string
         }[]
       }
+      get_follow_counts: {
+        Args: { p_user_id: string }
+        Returns: {
+          follower_count: number
+          following_count: number
+          is_following: boolean
+        }[]
+      }
       get_leaderboard: {
         Args: { p_limit?: number; p_period?: string }
         Returns: {

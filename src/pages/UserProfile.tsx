@@ -63,25 +63,16 @@ export default function UserProfile() {
 
   const fetchAll = async () => {
     setLoading(true);
-    const [{ data: prof }, { count: followers }, { count: following }] = await Promise.all([
+    const [{ data: prof }, { data: followStats }] = await Promise.all([
       supabase.from("profiles").select("*").eq("user_id", id!).single(),
-      supabase.from("followers").select("*", { count: "exact", head: true }).eq("following_id", id!),
-      supabase.from("followers").select("*", { count: "exact", head: true }).eq("follower_id", id!),
+      supabase.rpc("get_follow_counts" as any, { p_user_id: id! }).maybeSingle(),
     ]);
 
+    const followCounts = followStats as { follower_count: number; following_count: number; is_following: boolean } | null;
     setProfile(prof);
-    setFollowerCount(followers || 0);
-    setFollowingCount(following || 0);
-
-    // Check if current user follows this profile
-    if (user && id) {
-      const { count } = await supabase
-        .from("followers")
-        .select("*", { count: "exact", head: true })
-        .eq("follower_id", user.id)
-        .eq("following_id", id);
-      setIsFollowing((count || 0) > 0);
-    }
+    setFollowerCount(Number(followCounts?.follower_count || 0));
+    setFollowingCount(Number(followCounts?.following_count || 0));
+    setIsFollowing(Boolean(followCounts?.is_following));
 
     // Get rank
     const { data: allProfiles } = await supabase
