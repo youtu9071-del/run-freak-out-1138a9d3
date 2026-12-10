@@ -769,6 +769,7 @@ export default function ActivityScreen() {
               <RunShareCard
                 onClose={() => setShowShare(false)}
                 data={{
+                  runDate: activityStartRef.current ? new Date(activityStartRef.current).toISOString() : undefined,
                   username: profile?.username || "runner",
                   avatarUrl: profile?.avatar_url ?? null,
                   levelName: (profile as any)?.level_name ?? null,

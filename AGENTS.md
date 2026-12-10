@@ -10,3 +10,5 @@
 - Android uses Capacitor and an app-private SQLite/WAL foreground-location journal; replay native fixes through the shared GPS engine, replace totals on replay, and clear the raw log only after the existing UUID outbox is durable, so background recovery cannot double-count or invent distance.
 - Native release builds bundle the web app; enable remote preview hot reload explicitly only for development, because a remote start URL cannot support relaunch while offline.
 - The admin dashboard challenge total uses the admin-guarded SECURITY DEFINER aggregate RPC for exact counts of both team challenges and 1V1 invites without exposing rows or changing table RLS; failures must not appear as zero or a partial total.
+
+- Performance-photo exports are local-only derivatives of the finished run; keep cropping/rendering and native camera/gallery/share separate from tracking, FP calculation, and the original no-photo share card.

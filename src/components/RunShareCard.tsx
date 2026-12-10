@@ -1,10 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { X, Share2, Download, Loader2 } from "lucide-react";
+import { X, Share2, Download, Loader2, Camera, ImagePlus, Crop, Trash2 } from "lucide-react";
+import { Button } from '@/components/ui/button';
+import RunPhotoEditor from './RunPhotoEditor';
+import { prepareRunPhoto, type PhotoFormat } from '@/lib/runPhoto';
+import { drawPhotoCard } from '@/lib/performancePhotoCard';
+import { isNativePhoto, takePerformancePhoto, savePerformance, sharePerformance } from '@/lib/performanceMedia';
 import { toast } from "sonner";
 import logoUrl from "@/assets/freakout-logo.png";
 
 export interface RunShareData {
+  runDate?: string;
   username: string;
   avatarUrl?: string | null;
   levelName?: string | null;
@@ -63,7 +69,9 @@ async function drawCard(data: RunShareData): Promise<Blob> {
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
-  const ctx = canvas.getContext("2d")!;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Image indisponible");
+  await document.fonts.ready;
 
   // ── Fond premium
   const bg = ctx.createLinearGradient(0, 0, W * 0.6, H);
@@ -125,7 +133,7 @@ async function drawCard(data: RunShareData): Promise<Blob> {
   ctx.fillStyle = "rgba(255,255,255,0.4)";
   ctx.font = "700 28px 'Space Grotesk', Inter, sans-serif";
   ctx.fillText(
-    new Date().toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" }).toUpperCase(),
+    new Date(data.runDate ?? Date.now()).toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" }).toUpperCase(),
     W - 86, 144
   );
 
@@ -323,115 +331,94 @@ async function drawCard(data: RunShareData): Promise<Blob> {
   ctx.font = "700 24px 'Space Grotesk', Inter, sans-serif";
   ctx.fillText("R U N   ·   E A R N   ·   R E P E A T", W / 2, H - 62);
 
-  return await new Promise<Blob>((resolve) =>
-    canvas.toBlob((b) => resolve(b!), "image/png", 1)
+  return await new Promise<Blob>((resolve, reject) =>
+    canvas.toBlob((b) => b ? resolve(b) : reject(new Error("Image indisponible")), "image/png", 1)
   );
 }
 
 export default function RunShareCard({ data, onClose }: { data: RunShareData; onClose: () => void }) {
   const [url, setUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(true);
+  const [action, setAction] = useState(false);
+  const [error, setError] = useState(false);
+  const [source, setSource] = useState<Blob | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [photo, setPhoto] = useState<Blob | null>(null);
+  const [format, setFormat] = useState<PhotoFormat>('story');
+  const [retry, setRetry] = useState(0);
   const blobRef = useRef<Blob | null>(null);
+  const gallery = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
+  const importLock = useRef(false);
 
   useEffect(() => {
-    let alive = true;
-    drawCard(data)
-      .then((blob) => {
-        if (!alive) return;
-        blobRef.current = blob;
-        setUrl(URL.createObjectURL(blob));
-        setBusy(false);
-      })
-      .catch(() => {
-        if (!alive) return;
-        setBusy(false);
-        toast.error("Impossible de générer l'image");
-      });
-    return () => { alive = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    let alive = true; let preview: string | null = null;
+    const photoUrl = photo ? URL.createObjectURL(photo) : null;
+    setBusy(true); setError(false); blobRef.current = null; setUrl(null);
+    const render = photoUrl ? drawPhotoCard(data, photoUrl, format) : drawCard(data);
+    render.then(blob => {
+      if (!alive) return;
+      blobRef.current = blob; preview = URL.createObjectURL(blob); setUrl(preview); setBusy(false);
+    }).catch(() => { if (alive) { setBusy(false); setError(true); toast.error("Impossible de générer l'image"); } });
+    return () => { alive = false; if (preview) URL.revokeObjectURL(preview); if (photoUrl) URL.revokeObjectURL(photoUrl); };
+  }, [data, photo, format, retry]);
 
-  const fileName = `freakout-${data.distanceKm.toFixed(2)}km.png`;
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => { if (event.key === 'Escape') editing ? setEditing(false) : onClose(); };
+    document.addEventListener('keydown', key);
+    const previous = document.body.style.overflow; document.body.style.overflow = 'hidden';
+    return () => { document.removeEventListener('keydown', key); document.body.style.overflow = previous; };
+  }, [onClose, editing]);
 
-  const handleShare = async () => {
-    const blob = blobRef.current;
-    if (!blob) return;
-    const file = new File([blob], fileName, { type: "image/png" });
-    const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
-    if (nav.share && nav.canShare?.({ files: [file] })) {
-      try {
-        await nav.share({ files: [file], title: "FREAK-OUT" });
-        return;
-      } catch { /* annulé */ }
-    } else {
-      handleSave();
-    }
+  const importPhoto = async (blob: Blob) => {
+    setAction(true);
+    try { setSource(await prepareRunPhoto(blob)); setEditing(true); }
+    catch (error) { toast.error(error instanceof Error ? error.message : 'Photo illisible. Essayez JPEG, PNG ou WebP.'); }
+    finally { setAction(false); }
+  };
+  const select = async (mode: 'camera' | 'gallery') => {
+    if (importLock.current) return;
+    if (!isNativePhoto()) { (mode === 'camera' ? camera : gallery).current?.click(); return; }
+    importLock.current = true; setAction(true);
+    try { const blob = await takePerformancePhoto(mode); if (blob) await importPhoto(blob); }
+    catch { toast.error('Photo inaccessible. Vérifiez les autorisations de l’appareil photo.'); }
+    finally { importLock.current = false; setAction(false); }
+  };
+  const change = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]; event.target.value = ''; if (file) await importPhoto(file);
+  };
+  const fileName = `freakout-${data.distanceKm.toFixed(2)}km.${photo ? 'jpg' : 'png'}`;
+  const exportImage = async (share: boolean) => {
+    const blob = blobRef.current; if (!blob || !url || action || busy || editing) return;
+    setAction(true);
+    try {
+      if (share) await sharePerformance(blob, fileName, url);
+      else { await savePerformance(blob, fileName, url); toast.success(isNativePhoto() ? 'Image enregistrée dans la galerie FREAK-OUT' : 'Téléchargement lancé'); }
+    } catch (error) { if (!/cancel|annul|AbortError/i.test(String(error))) toast.error('Impossible de partager ou enregistrer l’image. Réessayez.'); }
+    finally { setAction(false); }
   };
 
-  const handleSave = () => {
-    if (!url) return;
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = fileName;
-    a.click();
-    toast.success("Image enregistrée");
-  };
-
-  return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[100] bg-background/95 backdrop-blur-2xl flex flex-col items-center justify-center px-5 py-6"
-    >
-      {/* Halo décoratif */}
-      <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[70vw] h-[70vw] rounded-full bg-primary/10 blur-3xl" />
-
-      <button
-        onClick={onClose}
-        aria-label="Fermer"
-        className="absolute top-[calc(env(safe-area-inset-top)+1rem)] right-4 w-10 h-10 rounded-full glass-strong flex items-center justify-center z-10"
-      >
-        <X className="w-5 h-5 text-foreground" />
-      </button>
-
-      <div className="relative z-10 flex items-center gap-2 mb-4">
-        <img src={logoUrl} alt="FREAK-OUT" loading="lazy" width={28} height={28} className="w-7 h-7" />
-        <span className="font-display font-black tracking-[0.2em] text-sm text-foreground">FREAK-OUT</span>
+  return <motion.div role="dialog" aria-modal="true" aria-label="Image de performance" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="fixed inset-0 z-[100] bg-background/95 backdrop-blur-2xl overflow-y-auto px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
+    <div className="mx-auto max-w-md flex flex-col items-center min-h-full">
+      <div className="flex w-full items-center justify-between mb-3">
+        <div className="flex items-center gap-2"><img src={logoUrl} alt="FREAK-OUT" width={28} height={28} /><span className="font-display font-black text-sm">FREAK-OUT</span></div>
+        <Button variant="ghost" size="icon" aria-label="Fermer" onClick={onClose}><X /></Button>
       </div>
-
-      {busy || !url ? (
-        <div className="flex flex-col items-center gap-3 text-muted-foreground">
-          <Loader2 className="w-8 h-8 animate-spin text-primary" />
-          <p className="text-xs uppercase tracking-[0.25em]">Génération…</p>
-        </div>
-      ) : (
-        <>
-          <motion.img
-            initial={{ opacity: 0, y: 24, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={{ duration: 0.5, ease: [0.34, 1.4, 0.64, 1] }}
-            src={url}
-            alt="Carte de performance FREAK-OUT"
-            className="relative z-10 max-h-[62vh] w-auto rounded-[1.75rem] border border-primary/30 shadow-[0_30px_80px_-20px_rgba(34,197,94,0.45)]"
-          />
-          <div className="relative z-10 mt-6 w-full max-w-sm flex gap-3">
-            <button
-              onClick={handleShare}
-              className="flex-1 rounded-2xl gradient-primary py-4 font-display font-black tracking-wide text-primary-foreground neon-glow flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
-            >
-              <Share2 className="w-5 h-5" /> PARTAGER
-            </button>
-            <button
-              onClick={handleSave}
-              className="rounded-2xl px-5 py-4 bg-foreground/[0.06] border border-foreground/10 text-foreground flex items-center justify-center active:scale-[0.98] transition-transform"
-              aria-label="Enregistrer"
-            >
-              <Download className="w-5 h-5" />
-            </button>
-          </div>
-        </>
-      )}
-    </motion.div>
-  );
+      <div className="flex min-h-40 w-full flex-1 items-center justify-center">
+        {busy ? <Loader2 aria-label="Génération en cours" className="h-8 w-8 animate-spin text-primary" /> : error ? <Button variant="outline" onClick={() => setRetry(value => value + 1)}>Réessayer</Button> : url && <img src={url} alt="Carte de performance FREAK-OUT" className="max-h-[54dvh] max-w-full w-auto rounded-lg border border-primary/30 shadow-premium" />}
+      </div>
+      <div className="mt-4 flex w-full gap-2">
+        <Button variant="outline" className="flex-1" disabled={action} onClick={() => select('gallery')}><ImagePlus />{photo ? 'Remplacer' : 'Ajouter une photo'}</Button>
+        <Button variant="outline" size="icon" disabled={action} title="Prendre une photo" aria-label="Prendre une photo" onClick={() => select('camera')}><Camera /></Button>
+        {photo && <><Button variant="outline" size="icon" disabled={action} title="Recadrer" aria-label="Recadrer la photo" onClick={() => setEditing(true)}><Crop /></Button><Button variant="outline" size="icon" disabled={action} title="Supprimer la photo" aria-label="Supprimer la photo" onClick={() => { setPhoto(null); setSource(null); }}><Trash2 /></Button></>}
+      </div>
+      <div className="mt-3 flex w-full gap-3">
+        <Button className="flex-1 font-display font-bold" size="lg" disabled={busy || action || !url} onClick={() => exportImage(true)}>{action ? <Loader2 className="animate-spin" /> : <Share2 />}Partager</Button>
+        <Button variant="secondary" size="lg" aria-label="Enregistrer l’image" title="Enregistrer l’image" disabled={busy || action || !url} onClick={() => exportImage(false)}><Download /></Button>
+      </div>
+    </div>
+    <input ref={gallery} type="file" accept="image/*" className="hidden" aria-label="Importer une photo de performance" onChange={change} />
+    <input ref={camera} type="file" accept="image/*" capture="environment" className="hidden" aria-label="Capturer une photo de performance" onChange={change} />
+    {editing && source && <RunPhotoEditor source={source} initialFormat={format} onCancel={() => setEditing(false)} onConfirm={(blob, selectedFormat) => { setPhoto(blob); setFormat(selectedFormat); setEditing(false); }} />}
+  </motion.div>;
 }

@@ -20,3 +20,5 @@
 - [x] Corriger les cartes des duels terminés et le doublon photo/username ; résultats et actualisation vérifiés sur le compte connecté, six tests réussis.
 - [x] Ajouter voir/importer/supprimer la photo de profil avec compression ; menu, aperçu, annulation et compression vérifiés, limite de stockage configurée.
 - [ ] Vérifier remplacement et suppression effectifs sur un compte de test (ne pas remplacer la photo personnelle sans accord).
+- [ ] Ajouter une photo personnelle recadrable au partage de fin de course, sans remplacer la carte actuelle.
+- [ ] Ajouter capture/importation et partage/enregistrement Android et web ; vérifier le parcours photo et les données inchangées.

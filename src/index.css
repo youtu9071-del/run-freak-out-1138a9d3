@@ -6,6 +6,10 @@
 
 @layer base {
   :root {
+    /* Photo performance exports: consistent contrast independently of the imported photo. */
+    --performance-primary: 142 71% 45%;
+    --performance-foreground: 0 0% 100%;
+    --performance-overlay: 0 0% 0%;
     /* Neon Mint reinforced — deep oceanic teal base */
     --background: 207 53% 7%;
     --foreground: 150 20% 96%;
